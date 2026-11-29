@@ -16,6 +16,18 @@ export function isLocalData() {
   return !process.env.MONGODB_URI || process.env.DATA_SOURCE === "local";
 }
 
+/** Bangun path /watch untuk episode tertentu dari seriesId (slug Re:ANIME). */
+export function watchPath(seriesId: string, episodeNumber = 1, title = "") {
+ const slug = seriesId.split("~ep~")[0] || seriesId;
+ const cleanTitle = title
+ .replace(/[^a-z0-9 ]+/gi, "")
+ .trim()
+ .toLowerCase()
+ .replace(/\s+/g, "-");
+ return `/watch/${slug}~ep~${episodeNumber}${cleanTitle ? `/${cleanTitle}` : ""}`;
+}
+
+
 const BASE = process.env.REANIME_BASE_URL || "https://reanime.cz";
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
@@ -94,6 +106,12 @@ type ReanimeStream = {
   success?: boolean;
   servers?: { serverName?: string; dataLink?: string; dataType?: string }[];
 };
+
+type ReanimeSearchResult = {
+results?: ReanimeAnime[];
+total?: number;
+};
+
 
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -275,6 +293,107 @@ async function getStream(slug: string, episodeNumber: number) {
 
   return stream;
 }
+
+export type SearchItem = {
+id: string;
+title: string;
+poster: { raw: string; color?: string };
+metaTags: string[];
+averageRating: number;
+totalEpisodes: number;
+canWatch: boolean;
+};
+
+export type SearchOptions = {
+genre?: string;
+tag?: string;
+year?: number;
+season?: string;
+status?: string;
+format?: string;
+sort?: string;
+page?: number;
+limit?: number;
+};
+
+export async function searchAnime(
+query = "",
+options: SearchOptions = {},
+): Promise<{
+results: SearchItem[];
+total: number;
+page: number;
+limit: number;
+}> {
+const page = Math.max(1, options.page || 1);
+const limit = Math.min(50, options.limit || 24);
+
+const params: Record<string, string | number | boolean | undefined> = {
+q: query || undefined,
+genre: options.genre || undefined,
+tag: options.tag || undefined,
+year: options.year || undefined,
+season: options.season ? String(options.season).toUpperCase() : undefined,
+status: options.status || undefined,
+format: options.format ? String(options.format).toUpperCase() : undefined,
+sort: options.sort || undefined,
+limit,
+offset: (page - 1) * limit,
+};
+
+try {
+const payload = await api<ReanimeSearchResult>(
+"/api/v1/search",
+params,
+300,
+);
+const results = (payload.results || []).map((anime) =>
+toSearchItem(anime),
+);
+return { results, total: Number(payload.total || 0), page, limit };
+} catch {
+return { results: [], total: 0, page, limit };
+}
+}
+
+function toSearchItem(anime: ReanimeAnime): SearchItem {
+const metaTags = [
+anime.format,
+anime.status,
+anime.season_year ? String(anime.season_year) : undefined,
+].filter((tag): tag is string => Boolean(tag));
+
+return {
+id: anime.anime_id,
+title: animeTitle(anime),
+poster: {
+raw: coverOf(anime),
+color: (anime.cover_image as { color?: string } | undefined)?.color || "",
+},
+metaTags,
+averageRating: ratingOf(anime),
+totalEpisodes: Number(anime.episodes || anime.subbed || 0),
+canWatch: Boolean((anime as { can_watch?: boolean }).can_watch),
+};
+}
+
+export async function getReAnimeGenreList(): Promise<
+{ id: string; title: string }[]
+> {
+try {
+const payload = await api<{
+facets?: { genres?: Record<string, unknown> };
+}>("/api/v1/search", { facets: true, limit: 0 }, 86400);
+
+return Object.keys(payload.facets?.genres || {}).map((title) => ({
+id: title.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+title,
+}));
+} catch {
+return [];
+}
+}
+
 
 function uniqueAnime(list: (ReanimeAnime | undefined)[]) {
   const seen = new Set<string>();

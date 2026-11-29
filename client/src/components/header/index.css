@@ -62,3 +62,25 @@
 .app-overlay {
   @apply invisible fixed top-0 left-0 z-0 h-full w-full bg-[var(--app-overlay-primary)] opacity-0 data-[active=true]:visible data-[active=true]:z-98 data-[active=true]:opacity-100;
 }
+
+.header-search-input {
+@apply h-10 w-64 rounded-l-full bg-[var(--app-background-tertiary)] px-4.5 text-sm/5 text-[var(--app-text-primary)] placeholder:text-[var(--app-text-tertiary)] focus:outline-none;
+
+transition: width 0.2s cubic-bezier(0, 0, 0.25, 1);
+}
+
+.header-search-input:focus {
+@apply w-80;
+}
+
+.header-search-mobile {
+@apply relative flex items-center;
+}
+
+.header-search-mobile .header-search-input {
+@apply w-full rounded-full focus:w-full;
+}
+
+.header-search-mobile-button {
+@apply absolute right-4.5 flex size-10 cursor-pointer items-center justify-center text-[var(--app-icon-primary)];
+}
