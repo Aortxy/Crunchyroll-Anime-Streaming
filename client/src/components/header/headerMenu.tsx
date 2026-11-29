@@ -13,7 +13,11 @@ import { triggerCallbackOnClickOrOnKeydown } from "@/lib/utils";
 
 import { HeaderState } from "./types";
 
-import { HiMiniBars3, HiMiniChevronDown, HiSearch } from "react-icons/hi2";
+import {
+HiMiniBars3,
+HiMiniChevronDown,
+HiOutlineMagnifyingGlass,
+} from "react-icons/hi2";
 import { FaCaretDown } from "react-icons/fa";
 
 import { NAV_LINKS, GENRES } from "@/data/header";
@@ -82,7 +86,7 @@ type="submit"
 title="Search"
 className="header-search-mobile-button"
 >
-<HiSearch className="size-5" />
+<HiOutlineMagnifyingGlass className="size-5" />
 </button>
 </div>
 </form>

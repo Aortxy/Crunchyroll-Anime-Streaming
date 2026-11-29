@@ -151,18 +151,16 @@ export default async function SearchPage({
                     </div>
                   </div>
 
-                  {item.canWatch && (
-                    <div className="absolute right-2 top-2 z-10">
-                      <Link
-                        href={watchLink}
-                        prefetch={false}
-                        aria-label={`Play ${item.title}`}
-                        className="flex size-8 items-center justify-center rounded-full bg-[var(--app-background-crunchyroll-orange)] text-white shadow"
-                      >
-                        <HiOutlinePlay strokeWidth={2.08} className="size-5" />
-                      </Link>
-                    </div>
-                  )}
+                  <div className="absolute right-2 top-2 z-10">
+                    <Link
+                      href={watchLink}
+                      prefetch={false}
+                      aria-label={`Play ${item.title}`}
+                      className="flex size-8 items-center justify-center rounded-full bg-[var(--app-background-crunchyroll-orange)] text-white shadow"
+                    >
+                      <HiOutlinePlay strokeWidth={2.08} className="size-5" />
+                    </Link>
+                  </div>
                 </div>
               );
             })}
