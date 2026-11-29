@@ -333,7 +333,12 @@ function toDataFeedItem(anime: ReanimeAnime): DataFeedItem {
 }
 
 export async function getLocalBannerItems(size = 6): Promise<BannerItem[]> {
-  const home = await getHome();
+  let home: ReanimeHome;
+  try {
+    home = await getHome();
+  } catch {
+    return [];
+  }
   const pool = uniqueAnime([
     ...(home.trending || []),
     ...(home.upcoming || []),
@@ -351,7 +356,12 @@ export async function getLocalBannerItems(size = 6): Promise<BannerItem[]> {
 export async function getLocalTopPicksForYou(
   size = 10,
 ): Promise<DataFeedItem[]> {
-  const home = await getHome();
+  let home: ReanimeHome;
+  try {
+    home = await getHome();
+  } catch {
+    return [];
+  }
   const pool = uniqueAnime([
     ...(home.latest_aired || []),
     ...(home.trending || []),
@@ -363,13 +373,18 @@ export async function getLocalTopPicksForYou(
 export async function getLocalNewlyUpdatedSeries(
   limit = 21,
 ): Promise<DataFeedItem[]> {
-  const home = await getHome();
-  const pool = uniqueAnime([
-    ...(home.new_on_site || []),
-    ...(home.latest_aired || []),
-  ]);
+  let home: ReanimeHome;
+ try {
+  home = await getHome();
+ } catch {
+  return [];
+ }
+ const pool = uniqueAnime([
+  ...(home.new_on_site || []),
+  ...(home.latest_aired || []),
+ ]);
 
-  return pool.slice(0, limit).map(toDataFeedItem);
+ return pool.slice(0, limit).map(toDataFeedItem);
 }
 
 export async function getLocalSeries(id: string): Promise<Series> {

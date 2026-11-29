@@ -7,6 +7,11 @@ import {
 import Banner from "./_components/banner";
 import DataFeedRow from "./_components/dataFeedRow";
 
+// Data katalog datang dari API Re:ANIME, jadi render dinamis per-request
+// (dengan caching server-side). Tidak di-prerender saat build agar tidak
+// bergantung pada akses API saat build.
+export const dynamic = "force-dynamic";
+
 export default async function Home() {
   const bannerItems = await getBannerItems();
   const topPicksForYou = await getTopPicksForYou();
