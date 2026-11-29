@@ -15,7 +15,7 @@ import {
 export async function getTitle(
   id: string,
 ): Promise<{ seriesTitle: string; episodeTitle: string }> {
-  if (isLocalData()) return getLocalEpisodeTitle(id);
+  if (isLocalData()) return await getLocalEpisodeTitle(id);
 
   const { db } = await connectToDb();
 
@@ -51,7 +51,7 @@ export async function getTitle(
 export async function getEpisodeWithMongoDBDataPipeline(
   id: string,
 ): Promise<Episode> {
-  if (isLocalData()) return getLocalEpisode(id);
+  if (isLocalData()) return await getLocalEpisode(id);
 
   const { db } = await connectToDb();
 
@@ -231,7 +231,7 @@ export async function getEpisodeWithMongoDBDataPipeline(
 
 // Less Memory But Complex Pipeline
 export default async function getEpisode(id: string): Promise<Episode> {
-  if (isLocalData()) return getLocalEpisode(id);
+  if (isLocalData()) return await getLocalEpisode(id);
 
   const { db } = await connectToDb();
 

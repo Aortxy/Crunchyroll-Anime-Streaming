@@ -11,6 +11,9 @@ const nextConfig: NextConfig = {
   images: {
     remotePatterns: [
       { protocol: "https", hostname: "yvhyyrgnjekpdcaqlufo.supabase.co" },
+      { protocol: "https", hostname: "s4.anilist.co" },
+      { protocol: "https", hostname: "image.tmdb.org" },
+      { protocol: "https", hostname: "i.ytimg.com" },
     ],
   },
 };

@@ -18,7 +18,7 @@ import {
 } from "@/lib/local-data";
 
 export async function getTitle(id: string): Promise<string> {
-  if (isLocalData()) return getLocalSeriesTitle(id);
+  if (isLocalData()) return await getLocalSeriesTitle(id);
 
   const { db } = await connectToDb();
 
@@ -32,7 +32,7 @@ export async function getTitle(id: string): Promise<string> {
 }
 
 export default async function getSeries(id: string): Promise<Series> {
-  if (isLocalData()) return getLocalSeries(id);
+  if (isLocalData()) return await getLocalSeries(id);
 
   const { db } = await connectToDb();
 

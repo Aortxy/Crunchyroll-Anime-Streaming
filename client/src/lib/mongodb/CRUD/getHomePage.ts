@@ -42,7 +42,7 @@ function getContinent(clientGeoCountry: string) {
 async function getBannerItems(
   size: number = BANNER_LIST_SIZE,
 ): Promise<BannerItem[]> {
-  if (isLocalData()) return getLocalBannerItems(size);
+  if (isLocalData()) return await getLocalBannerItems(size);
 
   const headersList = await headers();
 
@@ -98,7 +98,7 @@ async function getBannerItems(
 async function getTopPicksForYou(
   size: number = TOP_PICKS_FOR_YOU_SIZE,
 ): Promise<DataFeedItem[]> {
-  if (isLocalData()) return getLocalTopPicksForYou(size);
+  if (isLocalData()) return await getLocalTopPicksForYou(size);
 
   const headersList = await headers();
 
@@ -162,7 +162,7 @@ async function getTopPicksForYou(
 async function getNewlyUpdatedSeries(
   limit: number = NEWLY_UPDATED_SERIES_SIZE,
 ): Promise<DataFeedItem[]> {
-  if (isLocalData()) return getLocalNewlyUpdatedSeries(limit);
+  if (isLocalData()) return await getLocalNewlyUpdatedSeries(limit);
 
   const getCachedNewlyUpdatedSeries = unstable_cache(async () => {
     const { db } = await connectToDb();

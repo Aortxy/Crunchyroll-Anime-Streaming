@@ -42,7 +42,7 @@ const getSeriesSeasonEpisodes = async (
 
     if (isLocalData()) {
       return NextResponse.json(
-        getLocalSeasonEpisodes({
+        await getLocalSeasonEpisodes({
           seriesId,
           seasonId,
           pageNumber,

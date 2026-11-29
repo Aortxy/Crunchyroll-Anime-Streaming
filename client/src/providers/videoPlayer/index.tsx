@@ -16,6 +16,14 @@ import { Context, MediaSettingsPanel } from "./index.types";
 
 const VideoPlayerContext = createContext<Context | undefined>(undefined);
 
+/**
+ * Server Re:ANIME (FlixCloud) mengirim halaman embed, bukan file m3u8/mp4.
+ * Untuk sumber seperti itu kita tampilkan lewat iframe.
+ */
+function isEmbedMedia(media: string) {
+  return Boolean(media) && !/\.(m3u8|mp4)(\?|#|$)/i.test(media);
+}
+
 export function useVideoPlayer() {
   const context = useContext(VideoPlayerContext);
   if (!context)
@@ -68,6 +76,11 @@ export function VideoPlayerProvider({
     useState<MediaSettingsPanel>("off");
 
   useEffect(() => {
+    if (isEmbedMedia(media)) {
+      setIsLoading(false);
+      return;
+    }
+
     const video = videoRef.current;
     if (!video) return;
 
@@ -447,13 +460,24 @@ export function VideoPlayerProvider({
         <div className="video-player-sizer pointer-events-none" />
 
         <div className="relative size-full">
-          <video
-            ref={videoRef}
-            className="video absolute aspect-video size-full"
-            controls={isMediaFullscreen}
-          />
+          {isEmbedMedia(media) ? (
+            <iframe
+              src={media}
+              title="Video player"
+              className="video absolute aspect-video size-full"
+              allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+              allowFullScreen
+              referrerPolicy="origin"
+            />
+          ) : (
+            <video
+              ref={videoRef}
+              className="video absolute aspect-video size-full"
+              controls={isMediaFullscreen}
+            />
+          )}
 
-          {(showControls || isLoading) && children}
+          {!isEmbedMedia(media) && (showControls || isLoading) && children}
         </div>
       </div>
     </VideoPlayerContext.Provider>
