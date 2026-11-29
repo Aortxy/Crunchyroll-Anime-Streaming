@@ -5,6 +5,7 @@ import { ObjectId } from "mongodb";
 
 import { SERIES } from "@/lib/mongodb/collectionNames";
 import { SEASON_EPISODES_PAGE_SIZE } from "@/constants";
+import { getLocalSeasonEpisodes, isLocalData } from "@/lib/local-data";
 
 function getSearchParam(value: string | null, defaultValue = 1) {
   if (value === null) return defaultValue;
@@ -38,6 +39,20 @@ const getSeriesSeasonEpisodes = async (
     const sortOrder =
       searchParams.get("sortOrder") === "Newest" ? "Newest" : "Oldest";
     const showAll = searchParams.get("showAll") === "true" ? "true" : "false";
+
+    if (isLocalData()) {
+      return NextResponse.json(
+        getLocalSeasonEpisodes({
+          seriesId,
+          seasonId,
+          pageNumber,
+          pageSize,
+          sortOrder,
+          showAll: showAll === "true",
+        }),
+        { status: 200 },
+      );
+    }
 
     const { db } = await connectToDb();
 

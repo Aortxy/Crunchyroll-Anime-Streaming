@@ -23,6 +23,12 @@ import {
   NEWLY_UPDATED_SERIES_SIZE,
 } from "@/constants";
 import { SERIES } from "../collectionNames";
+import {
+  getLocalBannerItems,
+  getLocalNewlyUpdatedSeries,
+  getLocalTopPicksForYou,
+  isLocalData,
+} from "@/lib/local-data";
 
 function getContinent(clientGeoCountry: string) {
   if (ASIA_COUNTRIES.includes(clientGeoCountry)) return "ASIA";
@@ -36,6 +42,8 @@ function getContinent(clientGeoCountry: string) {
 async function getBannerItems(
   size: number = BANNER_LIST_SIZE,
 ): Promise<BannerItem[]> {
+  if (isLocalData()) return getLocalBannerItems(size);
+
   const headersList = await headers();
 
   const clientGeoCountry = headersList.get("x-client-geo-country") as string;
@@ -90,6 +98,8 @@ async function getBannerItems(
 async function getTopPicksForYou(
   size: number = TOP_PICKS_FOR_YOU_SIZE,
 ): Promise<DataFeedItem[]> {
+  if (isLocalData()) return getLocalTopPicksForYou(size);
+
   const headersList = await headers();
 
   const clientGeoCountry = headersList.get("x-client-geo-country") as string;
@@ -152,6 +162,8 @@ async function getTopPicksForYou(
 async function getNewlyUpdatedSeries(
   limit: number = NEWLY_UPDATED_SERIES_SIZE,
 ): Promise<DataFeedItem[]> {
+  if (isLocalData()) return getLocalNewlyUpdatedSeries(limit);
+
   const getCachedNewlyUpdatedSeries = unstable_cache(async () => {
     const { db } = await connectToDb();
 

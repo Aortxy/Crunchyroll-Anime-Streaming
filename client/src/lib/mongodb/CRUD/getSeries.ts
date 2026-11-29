@@ -11,8 +11,15 @@ import {
 
 import { Series } from "@/app/(main)/series/[id]/[title]/page.types";
 import { SERIES } from "../collectionNames";
+import {
+  getLocalSeries,
+  getLocalSeriesTitle,
+  isLocalData,
+} from "@/lib/local-data";
 
 export async function getTitle(id: string): Promise<string> {
+  if (isLocalData()) return getLocalSeriesTitle(id);
+
   const { db } = await connectToDb();
 
   const series = await db
@@ -25,6 +32,8 @@ export async function getTitle(id: string): Promise<string> {
 }
 
 export default async function getSeries(id: string): Promise<Series> {
+  if (isLocalData()) return getLocalSeries(id);
+
   const { db } = await connectToDb();
 
   const seriesArray = await db

@@ -16,10 +16,15 @@ export async function middleware(request: NextRequest) {
   }
 
   const cmsURL = process.env.CMS_SERVER;
-  if (!cmsURL)
+  if (!cmsURL) {
+    // Mode lokal: CMS Nest.js tidak dijalankan, jadi lewati pengecekan.
+    if (!process.env.MONGODB_URI || process.env.DATA_SOURCE === "local")
+      return NextResponse.next();
+
     return new NextResponse("CMS server URL is not configured!", {
       status: 500,
     });
+  }
   try {
     const response = await fetch(cmsURL, { method: "HEAD" });
     if (!response.ok)

@@ -6,10 +6,17 @@ import { getMetaTags, getSeasons, getEpisodes } from "../pipelineStages";
 
 import { Episode } from "@/app/(main)/watch/[id]/[title]/page.types";
 import { SERIES, SEASONS, EPISODES } from "../collectionNames";
+import {
+  getLocalEpisode,
+  getLocalEpisodeTitle,
+  isLocalData,
+} from "@/lib/local-data";
 
 export async function getTitle(
   id: string,
 ): Promise<{ seriesTitle: string; episodeTitle: string }> {
+  if (isLocalData()) return getLocalEpisodeTitle(id);
+
   const { db } = await connectToDb();
 
   const episodesArray = await db
@@ -44,6 +51,8 @@ export async function getTitle(
 export async function getEpisodeWithMongoDBDataPipeline(
   id: string,
 ): Promise<Episode> {
+  if (isLocalData()) return getLocalEpisode(id);
+
   const { db } = await connectToDb();
 
   const episodesArray = await db
@@ -222,6 +231,8 @@ export async function getEpisodeWithMongoDBDataPipeline(
 
 // Less Memory But Complex Pipeline
 export default async function getEpisode(id: string): Promise<Episode> {
+  if (isLocalData()) return getLocalEpisode(id);
+
   const { db } = await connectToDb();
 
   const episodesArray = await db

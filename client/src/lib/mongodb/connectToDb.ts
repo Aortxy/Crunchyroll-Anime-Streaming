@@ -1,7 +1,6 @@
 import { MongoClient, Db } from "mongodb";
 
 const MONGODB_URI = process.env.MONGODB_URI as string;
-if (!MONGODB_URI) throw new Error("MONGODB_URI is not configured!");
 
 let globalMongo = global as typeof globalThis & {
   _mongoClientPromise?: Promise<MongoClient>;
@@ -14,6 +13,8 @@ export default async function connectToDb(): Promise<{
   client: MongoClient;
   db: Db;
 }> {
+  if (!MONGODB_URI) throw new Error("MONGODB_URI is not configured!");
+
   if (globalMongo._mongoClientPromise && globalMongo._mongoDbInstance)
     return {
       client: await globalMongo._mongoClientPromise,
