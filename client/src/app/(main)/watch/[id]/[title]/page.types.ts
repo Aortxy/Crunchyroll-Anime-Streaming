@@ -8,6 +8,13 @@ export type EpisodeCardMini = {
   season?: number;
 };
 
+export type StreamSource = {
+  id: string;
+  name: string;
+  type: string;
+  url: string;
+};
+
 export type Episode = {
   episode: string;
   title: string;
@@ -20,6 +27,7 @@ export type Episode = {
   description: string;
   details: Record<string, string>;
   media: string;
+  sources?: StreamSource[];
   series: {
     id: string;
     title: string;
