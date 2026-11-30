@@ -69,7 +69,10 @@ const StreamPlayer: React.FC<StreamPlayerProps> = ({
           allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
           allowFullScreen
           referrerPolicy="origin"
-          onLoad={() => setIframeLoaded(true)}
+          onLoad={() => {
+            setIframeLoaded(true);
+            setHasError(false);
+          }}
         />
 
         {/* Loading overlay */}
