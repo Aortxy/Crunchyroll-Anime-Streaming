@@ -4,6 +4,7 @@ import { VideoPlayerProvider } from "@/providers/videoPlayer";
 
 import VideoPlayer from "./_components/videoPlayer";
 import FlixPlayer from "./_components/flixPlayer";
+import AniPmPlayer from "./_components/anipmPlayer";
 import MediaDetails from "./_components/currentMedia";
 import Videos from "./_components/videos";
 
@@ -34,7 +35,12 @@ export default async function Watch({ params }: Readonly<PageProps>) {
   return (
     <>
       <main>
-        {episode.media.includes("flixcloud.cc") ? (
+        {episode.anipmEmbedUrl ? (
+          <AniPmPlayer
+            embedUrl={episode.anipmEmbedUrl}
+            title={`${series.title} - ${episode.title}`}
+          />
+        ) : episode.media.includes("flixcloud.cc") ? (
           <FlixPlayer
             id={id}
             embedUrl={episode.media}
