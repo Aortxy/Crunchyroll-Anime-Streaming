@@ -50,21 +50,29 @@ export async function GET(
     const playlistProxy = (url: string) =>
       `/api/stream/playlist?u=${encodeURIComponent(url)}&k=${key}`;
 
-    return NextResponse.json({
-      native,
-      variants: stream.variants.map((variant) => ({
-        ...variant,
-        url: playlistProxy(variant.url),
-      })),
-      audio: stream.audio.map((track) => ({
-        ...track,
-        url: playlistProxy(track.url),
-      })),
-      subtitles: stream.subtitles.map((subtitle) => ({
-        ...subtitle,
-        url: `/api/stream/subtitle?u=${encodeURIComponent(subtitle.url)}&format=${encodeURIComponent(subtitle.format)}`,
-      })),
-    });
+    return NextResponse.json(
+      {
+        native,
+        variants: stream.variants.map((variant) => ({
+          ...variant,
+          url: playlistProxy(variant.url),
+        })),
+        audio: stream.audio.map((track) => ({
+          ...track,
+          url: playlistProxy(track.url),
+        })),
+        subtitles: stream.subtitles.map((subtitle) => ({
+          ...subtitle,
+          url: `/api/stream/subtitle?u=${encodeURIComponent(subtitle.url)}&format=${encodeURIComponent(subtitle.format)}`,
+        })),
+      },
+      {
+        // Deterministik per episode (tanpa token), aman di-cache CDN.
+        headers: {
+          "cache-control": "public, s-maxage=300, stale-while-revalidate=600",
+        },
+      },
+    );
   } catch (error) {
     return NextResponse.json(
       {
