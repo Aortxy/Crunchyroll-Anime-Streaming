@@ -61,6 +61,36 @@ function subtitleLangCode(subtitle: FlixSubtitle) {
   return (match?.[1] || "und").toLowerCase();
 }
 
+type Cue = { start: number; end: number; text: string };
+
+function parseTimestamp(value: string) {
+  const parts = value.trim().split(":").map(Number);
+  if (parts.length === 3)
+    return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  return parts[0] * 60 + parts[1];
+}
+
+function parseVtt(input: string): Cue[] {
+  return input
+    .replace(/\r\n/g, "\n")
+    .split(/\n\n+/)
+    .map((block) => {
+      const lines = block.split("\n");
+      const timeIndex = lines.findIndex((line) => line.includes("-->"));
+      if (timeIndex === -1) return null;
+
+      const [start, end] = lines[timeIndex].split("-->").map(parseTimestamp);
+      const text = lines
+        .slice(timeIndex + 1)
+        .join("\n")
+        .trim();
+      if (!text) return null;
+
+      return { start, end, text };
+    })
+    .filter((cue): cue is Cue => Boolean(cue));
+}
+
 const FlixPlayer: React.FC<{
   id: string;
   embedUrl: string;
@@ -96,6 +126,13 @@ const FlixPlayer: React.FC<{
   const [subtitles, setSubtitles] = useState<FlixSubtitle[]>([]);
   const [selectedSubtitle, setSelectedSubtitle] = useState(-1);
 
+  // ---- Overlay subtitle di atas iframe fallback ----
+  // Iframe FlixCloud menerima postMessage tanpa validasi origin; getTime
+  // mengembalikan currentTime ke parent, jadi subtitle kita bisa disinkronkan.
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const [embedTime, setEmbedTime] = useState(0);
+  const [cues, setCues] = useState<Cue[]>([]);
+
   useEffect(() => {
     let cancelled = false;
     let blobUrl: string | null = null;
@@ -109,14 +146,17 @@ const FlixPlayer: React.FC<{
 
         const data = (await response.json()) as StreamPayload;
         if (!data.variants?.length) throw new Error("No variants");
-        if (data.native === false) throw new Error("CDN blocked");
         if (cancelled) return;
 
         setSubtitles(data.subtitles || []);
-        const defaultSubtitle = (data.subtitles || []).findIndex(
-          (subtitle) => subtitle.default,
-        );
+        // Mode iframe: overlay subtitle default mati (embed punya sendiri).
+        const defaultSubtitle =
+          data.native === false
+            ? -1
+            : (data.subtitles || []).findIndex((subtitle) => subtitle.default);
         setSelectedSubtitle(defaultSubtitle);
+
+        if (data.native === false) throw new Error("CDN blocked");
 
         const origin = window.location.origin;
         const master: string[] = ["#EXTM3U", "#EXT-X-VERSION:3"];
@@ -284,6 +324,51 @@ const FlixPlayer: React.FC<{
       document.removeEventListener("fullscreenchange", onFullscreenChange);
   }, []);
 
+  // Sinkronisasi overlay dengan iframe fallback: minta currentTime berkala.
+  useEffect(() => {
+    if (status !== "error") return;
+
+    const interval = window.setInterval(() => {
+      iframeRef.current?.contentWindow?.postMessage({ command: "getTime" }, "*");
+    }, 500);
+
+    function onMessage(event: MessageEvent) {
+      if (event.source !== iframeRef.current?.contentWindow) return;
+
+      const data = event.data as { currentTime?: number };
+      if (typeof data?.currentTime === "number") setEmbedTime(data.currentTime);
+    }
+
+    window.addEventListener("message", onMessage);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("message", onMessage);
+    };
+  }, [status]);
+
+  // Muat cue subtitle terpilih untuk overlay iframe.
+  useEffect(() => {
+    const subtitle = subtitles[selectedSubtitle];
+    if (status !== "error" || !subtitle) {
+      setCues([]);
+      return;
+    }
+
+    let cancelled = false;
+    fetch(subtitle.url)
+      .then((res) => res.text())
+      .then((text) => {
+        if (!cancelled) setCues(parseVtt(text));
+      })
+      .catch(() => {
+        if (!cancelled) setCues([]);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [status, selectedSubtitle, subtitles]);
+
   function togglePlay() {
     const video = videoRef.current;
     if (!video) return;
@@ -341,15 +426,51 @@ const FlixPlayer: React.FC<{
   }
 
   if (status === "error") {
+    const activeCue = cues.find(
+      (cue) => embedTime >= cue.start && embedTime <= cue.end,
+    );
+
     return (
-      <iframe
-        src={embedUrl}
-        title={title}
-        className="video aspect-video w-full"
-        allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-        allowFullScreen
-        referrerPolicy="origin"
-      />
+      <div className="relative aspect-video w-full overflow-hidden bg-black">
+        <iframe
+          ref={iframeRef}
+          src={embedUrl}
+          title={title}
+          className="size-full"
+          allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+          allowFullScreen
+          referrerPolicy="origin"
+        />
+
+        {/* Overlay subtitle tersinkron (dari postMessage getTime iframe). */}
+        {activeCue && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-14 z-10 flex justify-center px-8">
+            <span className="max-w-[90%] rounded bg-black/70 px-2 py-0.5 text-center text-sm font-semibold whitespace-pre-line text-white [text-shadow:_0_1px_2px_black]">
+              {activeCue.text}
+            </span>
+          </div>
+        )}
+
+        {subtitles.length > 0 && (
+          <div className="absolute top-2 right-2 z-10">
+            <select
+              value={selectedSubtitle}
+              onChange={(event) =>
+                setSelectedSubtitle(Number(event.target.value))
+              }
+              aria-label="Subtitle"
+              className="max-w-40 rounded bg-black/70 px-2 py-1 text-xs text-white"
+            >
+              <option value={-1}>Subtitle: Off</option>
+              {subtitles.map((subtitle, index) => (
+                <option key={index} value={index}>
+                  {subtitle.language}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+      </div>
     );
   }
 
