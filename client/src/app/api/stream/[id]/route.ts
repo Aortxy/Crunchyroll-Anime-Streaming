@@ -47,7 +47,10 @@ export async function GET(
         ...track,
         url: playlistProxy(track.url),
       })),
-      subtitles: stream.subtitles,
+      subtitles: stream.subtitles.map((subtitle) => ({
+        ...subtitle,
+        url: `/api/stream/subtitle?u=${encodeURIComponent(subtitle.url)}&format=${encodeURIComponent(subtitle.format)}`,
+      })),
     });
   } catch (error) {
     return NextResponse.json(

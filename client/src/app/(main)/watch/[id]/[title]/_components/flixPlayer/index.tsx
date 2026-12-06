@@ -2,6 +2,17 @@
 
 import { useEffect, useRef, useState } from "react";
 import Hls from "hls.js";
+import {
+  FaBackward,
+  FaCompress,
+  FaExpand,
+  FaForward,
+  FaGear,
+  FaPause,
+  FaPlay,
+  FaVolumeHigh,
+  FaVolumeXmark,
+} from "react-icons/fa6";
 
 import { Loader } from "@/assets/icons";
 
@@ -19,10 +30,35 @@ type FlixAudio = {
   url: string;
 };
 
+type FlixSubtitle = {
+  url: string;
+  language: string;
+  format: string;
+  default: boolean;
+};
+
 type StreamPayload = {
   variants: FlixVariant[];
   audio: FlixAudio[];
+  subtitles: FlixSubtitle[];
 };
+
+function formatTime(seconds: number) {
+  if (!Number.isFinite(seconds) || seconds < 0) return "00:00";
+
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const secs = Math.floor(seconds % 60);
+  const mm = String(minutes).padStart(2, "0");
+  const ss = String(secs).padStart(2, "0");
+
+  return hours > 0 ? `${hours}:${mm}:${ss}` : `${mm}:${ss}`;
+}
+
+function subtitleLangCode(subtitle: FlixSubtitle) {
+  const match = subtitle.url.match(/_([a-z]{3})_/i);
+  return (match?.[1] || "und").toLowerCase();
+}
 
 const FlixPlayer: React.FC<{
   id: string;
@@ -30,18 +66,34 @@ const FlixPlayer: React.FC<{
   poster: string;
   title: string;
 }> = ({ id, embedUrl, poster, title }) => {
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const hlsRef = useRef<Hls | null>(null);
+  const hideTimerRef = useRef<number | null>(null);
 
   const [status, setStatus] = useState<"loading" | "ready" | "error">(
     "loading",
   );
+
+  const [playing, setPlaying] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [volume, setVolume] = useState(1);
+  const [muted, setMuted] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [controlsVisible, setControlsVisible] = useState(true);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
   const [levels, setLevels] = useState<{ index: number; label: string }[]>([]);
   const [selectedLevel, setSelectedLevel] = useState(-1);
+
   const [audioTracks, setAudioTracks] = useState<
     { id: number; name: string }[]
   >([]);
   const [selectedAudio, setSelectedAudio] = useState(-1);
+
+  const [subtitles, setSubtitles] = useState<FlixSubtitle[]>([]);
+  const [selectedSubtitle, setSelectedSubtitle] = useState(-1);
 
   useEffect(() => {
     let cancelled = false;
@@ -57,6 +109,12 @@ const FlixPlayer: React.FC<{
         const data = (await response.json()) as StreamPayload;
         if (!data.variants?.length) throw new Error("No variants");
         if (cancelled) return;
+
+        setSubtitles(data.subtitles || []);
+        const defaultSubtitle = (data.subtitles || []).findIndex(
+          (subtitle) => subtitle.default,
+        );
+        setSelectedSubtitle(defaultSubtitle);
 
         const origin = window.location.origin;
         const master: string[] = ["#EXTM3U", "#EXT-X-VERSION:3"];
@@ -84,10 +142,7 @@ const FlixPlayer: React.FC<{
         if (!video) return;
 
         if (Hls.isSupported()) {
-          const hls = new Hls({
-            maxBufferLength: 30,
-            backBufferLength: 30,
-          });
+          const hls = new Hls({ maxBufferLength: 30, backBufferLength: 30 });
           hlsRef.current = hls;
 
           hls.loadSource(blobUrl);
@@ -147,6 +202,132 @@ const FlixPlayer: React.FC<{
     };
   }, [id]);
 
+  // Terapkan pilihan subtitle ke text tracks video.
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    const apply = () => {
+      const tracks = video.textTracks;
+      for (let i = 0; i < tracks.length; i++)
+        tracks[i].mode = i === selectedSubtitle ? "showing" : "disabled";
+    };
+
+    apply();
+    const timer = window.setTimeout(apply, 300);
+
+    return () => window.clearTimeout(timer);
+  }, [selectedSubtitle, subtitles]);
+
+  // Kontrol auto-hide saat memutar.
+  function showControls() {
+    setControlsVisible(true);
+
+    if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
+    hideTimerRef.current = window.setTimeout(() => {
+      const video = videoRef.current;
+      if (video && !video.paused && !settingsOpen) setControlsVisible(false);
+    }, 3000);
+  }
+
+  useEffect(() => {
+    return () => {
+      if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
+    };
+  }, []);
+
+  // Keyboard shortcuts (Space, arrows, F, M).
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      const tag = (event.target as HTMLElement)?.tagName;
+      if (["INPUT", "SELECT", "TEXTAREA"].includes(tag)) return;
+
+      const video = videoRef.current;
+      if (!video) return;
+
+      switch (event.key) {
+        case " ":
+          event.preventDefault();
+          if (video.paused) video.play().catch(() => {});
+          else video.pause();
+          break;
+        case "ArrowLeft":
+          video.currentTime = Math.max(0, video.currentTime - 10);
+          break;
+        case "ArrowRight":
+          video.currentTime = Math.min(video.duration || 0, video.currentTime + 10);
+          break;
+        case "f":
+          toggleFullscreen();
+          break;
+        case "m":
+          video.muted = !video.muted;
+          break;
+      }
+
+      showControls();
+    }
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  useEffect(() => {
+    function onFullscreenChange() {
+      setFullscreen(document.fullscreenElement === containerRef.current);
+    }
+
+    document.addEventListener("fullscreenchange", onFullscreenChange);
+    return () =>
+      document.removeEventListener("fullscreenchange", onFullscreenChange);
+  }, []);
+
+  function togglePlay() {
+    const video = videoRef.current;
+    if (!video) return;
+
+    if (video.paused) video.play().catch(() => {});
+    else video.pause();
+  }
+
+  function skip(seconds: number) {
+    const video = videoRef.current;
+    if (!video) return;
+
+    video.currentTime = Math.min(
+      Math.max(0, video.currentTime + seconds),
+      video.duration || 0,
+    );
+  }
+
+  function seek(value: number) {
+    const video = videoRef.current;
+    if (!video) return;
+
+    video.currentTime = value;
+    setCurrentTime(value);
+  }
+
+  function changeVolume(value: number) {
+    const video = videoRef.current;
+    if (!video) return;
+
+    video.volume = value;
+    video.muted = value === 0;
+  }
+
+  function toggleMute() {
+    const video = videoRef.current;
+    if (!video) return;
+
+    video.muted = !video.muted;
+  }
+
+  function toggleFullscreen() {
+    if (document.fullscreenElement) document.exitFullscreen?.();
+    else containerRef.current?.requestFullscreen?.();
+  }
+
   function changeLevel(value: number) {
     setSelectedLevel(value);
     if (hlsRef.current) hlsRef.current.currentLevel = value;
@@ -171,14 +352,48 @@ const FlixPlayer: React.FC<{
   }
 
   return (
-    <div className="relative w-full bg-black">
+    <div
+      ref={containerRef}
+      className="group relative aspect-video w-full overflow-hidden bg-black"
+      onMouseMove={showControls}
+      onTouchStart={showControls}
+    >
       <video
         ref={videoRef}
         poster={poster}
-        controls
         playsInline
-        className="aspect-video w-full"
-      />
+        className="size-full"
+        onClick={togglePlay}
+        onPlay={() => {
+          setPlaying(true);
+          showControls();
+        }}
+        onPause={() => {
+          setPlaying(false);
+          setControlsVisible(true);
+        }}
+        onTimeUpdate={(event) =>
+          setCurrentTime(event.currentTarget.currentTime)
+        }
+        onLoadedMetadata={(event) =>
+          setDuration(event.currentTarget.duration)
+        }
+        onVolumeChange={(event) => {
+          setVolume(event.currentTarget.volume);
+          setMuted(event.currentTarget.muted);
+        }}
+        onEnded={() => setControlsVisible(true)}
+      >
+        {subtitles.map((subtitle, index) => (
+          <track
+            key={index}
+            kind="subtitles"
+            src={subtitle.url}
+            srcLang={subtitleLangCode(subtitle)}
+            label={subtitle.language}
+          />
+        ))}
+      </video>
 
       {status === "loading" && (
         <div className="absolute inset-0 flex items-center justify-center bg-black/70">
@@ -186,37 +401,180 @@ const FlixPlayer: React.FC<{
         </div>
       )}
 
-      {status === "ready" && (levels.length > 1 || audioTracks.length > 1) && (
-        <div className="absolute top-3 right-3 z-10 flex gap-2">
-          {levels.length > 1 && (
-            <select
-              value={selectedLevel}
-              onChange={(event) => changeLevel(Number(event.target.value))}
-              className="rounded bg-black/70 px-2 py-1 text-xs text-white"
-              aria-label="Quality"
+      {status === "ready" && !playing && (
+        <button
+          type="button"
+          onClick={togglePlay}
+          aria-label="Play"
+          className="absolute top-1/2 left-1/2 z-10 flex size-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white transition hover:bg-[var(--app-background-crunchyroll-orange)]"
+        >
+          <FaPlay className="ml-1 size-6" />
+        </button>
+      )}
+
+      {status === "ready" && (
+        <div
+          className={`absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/90 via-black/60 to-transparent px-3 pt-10 pb-2 transition-opacity duration-200 ${
+            controlsVisible ? "opacity-100" : "pointer-events-none opacity-0"
+          }`}
+        >
+          <input
+            type="range"
+            min={0}
+            max={duration || 0}
+            step={0.1}
+            value={Math.min(currentTime, duration || 0)}
+            onChange={(event) => seek(Number(event.target.value))}
+            aria-label="Seek"
+            className="h-1 w-full cursor-pointer accent-[var(--app-background-crunchyroll-orange)]"
+          />
+
+          <div className="mt-1 flex items-center gap-2 text-white">
+            <button
+              type="button"
+              onClick={togglePlay}
+              aria-label={playing ? "Pause" : "Play"}
+              className="p-1.5 hover:text-[var(--app-background-crunchyroll-orange)]"
             >
-              <option value={-1}>Auto</option>
-              {levels.map((level) => (
-                <option key={level.index} value={level.index}>
-                  {level.label}
-                </option>
-              ))}
-            </select>
+              {playing ? (
+                <FaPause className="size-4" />
+              ) : (
+                <FaPlay className="size-4" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => skip(-10)}
+              aria-label="Back 10 seconds"
+              className="p-1.5 hover:text-[var(--app-background-crunchyroll-orange)]"
+            >
+              <FaBackward className="size-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => skip(10)}
+              aria-label="Forward 10 seconds"
+              className="p-1.5 hover:text-[var(--app-background-crunchyroll-orange)]"
+            >
+              <FaForward className="size-4" />
+            </button>
+
+            <span className="ml-1 text-xs font-medium tabular-nums">
+              {formatTime(currentTime)} / {formatTime(duration)}
+            </span>
+
+            <div className="flex-1" />
+
+            <button
+              type="button"
+              onClick={toggleMute}
+              aria-label={muted ? "Unmute" : "Mute"}
+              className="p-1.5 hover:text-[var(--app-background-crunchyroll-orange)]"
+            >
+              {muted || volume === 0 ? (
+                <FaVolumeXmark className="size-4" />
+              ) : (
+                <FaVolumeHigh className="size-4" />
+              )}
+            </button>
+
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.05}
+              value={muted ? 0 : volume}
+              onChange={(event) => changeVolume(Number(event.target.value))}
+              aria-label="Volume"
+              className="hidden h-1 w-20 cursor-pointer accent-[var(--app-background-crunchyroll-orange)] sm:block"
+            />
+
+            <button
+              type="button"
+              onClick={() => setSettingsOpen((open) => !open)}
+              aria-label="Settings"
+              className={`p-1.5 hover:text-[var(--app-background-crunchyroll-orange)] ${settingsOpen ? "text-[var(--app-background-crunchyroll-orange)]" : ""}`}
+            >
+              <FaGear className="size-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleFullscreen}
+              aria-label={fullscreen ? "Exit fullscreen" : "Fullscreen"}
+              className="p-1.5 hover:text-[var(--app-background-crunchyroll-orange)]"
+            >
+              {fullscreen ? (
+                <FaCompress className="size-4" />
+              ) : (
+                <FaExpand className="size-4" />
+              )}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {settingsOpen && status === "ready" && (
+        <div className="absolute right-3 bottom-16 z-30 flex w-56 flex-col gap-2 rounded-md bg-black/90 p-3 text-white">
+          <h4 className="text-xs font-bold uppercase tracking-wide text-white/60">
+            Settings
+          </h4>
+
+          {levels.length > 1 && (
+            <label className="flex items-center justify-between gap-2 text-xs">
+              Quality
+              <select
+                value={selectedLevel}
+                onChange={(event) => changeLevel(Number(event.target.value))}
+                className="rounded bg-white/10 px-2 py-1 text-xs text-white"
+              >
+                <option value={-1}>Auto</option>
+                {levels.map((level) => (
+                  <option key={level.index} value={level.index}>
+                    {level.label}
+                  </option>
+                ))}
+              </select>
+            </label>
           )}
 
           {audioTracks.length > 1 && (
-            <select
-              value={selectedAudio}
-              onChange={(event) => changeAudio(Number(event.target.value))}
-              className="rounded bg-black/70 px-2 py-1 text-xs text-white"
-              aria-label="Audio"
-            >
-              {audioTracks.map((track) => (
-                <option key={track.id} value={track.id}>
-                  {track.name}
-                </option>
-              ))}
-            </select>
+            <label className="flex items-center justify-between gap-2 text-xs">
+              Audio
+              <select
+                value={selectedAudio}
+                onChange={(event) => changeAudio(Number(event.target.value))}
+                className="rounded bg-white/10 px-2 py-1 text-xs text-white"
+              >
+                {audioTracks.map((track) => (
+                  <option key={track.id} value={track.id}>
+                    {track.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+
+          {subtitles.length > 0 && (
+            <label className="flex items-center justify-between gap-2 text-xs">
+              Subtitle
+              <select
+                value={selectedSubtitle}
+                onChange={(event) =>
+                  setSelectedSubtitle(Number(event.target.value))
+                }
+                className="max-w-32 rounded bg-white/10 px-2 py-1 text-xs text-white"
+              >
+                <option value={-1}>Off</option>
+                {subtitles.map((subtitle, index) => (
+                  <option key={index} value={index}>
+                    {subtitle.language}
+                  </option>
+                ))}
+              </select>
+            </label>
           )}
         </div>
       )}

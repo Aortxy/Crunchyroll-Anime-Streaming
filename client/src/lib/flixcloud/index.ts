@@ -60,19 +60,12 @@ const sha = (value: string) =>
 
 /**
  * CDN segmen berganti-ganti per episode (vault-91.lynxcdn.space,
- * vault-99.pyrecdn.space, ...). Semua menolak request tanpa Referer
- * flixcloud.cc, jadi harus lewat proxy kita.
+ * vault-99.pyrecdn.space, vault-93.oasiscdn.space, ...). Semua di bawah
+ * domain *.cdn.space dan menolak request tanpa Referer flixcloud.cc,
+ * jadi harus lewat proxy kita.
  */
-export const SEGMENT_CDN_SUFFIXES = [
-  "lynxcdn.space",
-  "pyrecdn.space",
-  "taloncdn.space",
-];
-
 export function isSegmentHost(hostname: string) {
-  return SEGMENT_CDN_SUFFIXES.some((suffix) =>
-    hostname.endsWith(`.${suffix}`),
-  );
+  return hostname.endsWith(".cdn.space") || hostname.endsWith("cdn.space");
 }
 
 async function fetchUpstream(
