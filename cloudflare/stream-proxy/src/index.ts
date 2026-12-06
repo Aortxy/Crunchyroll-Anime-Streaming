@@ -31,7 +31,16 @@ const CORS_HEADERS = {
 };
 
 function base64ToBytes(value: string): Uint8Array {
-  const binary = atob(value);
+  // Samakan dengan Buffer.from(x, "base64") di Node: buang whitespace,
+  // terima base64url, dan lengkapi padding yang hilang.
+  let normalized = value
+    .replace(/\s+/g, "")
+    .replace(/-/g, "+")
+    .replace(/_/g, "/");
+  const remainder = normalized.length % 4;
+  if (remainder) normalized += "=".repeat(4 - remainder);
+
+  const binary = atob(normalized);
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
   return bytes;
@@ -156,8 +165,16 @@ export default {
 
     const url = new URL(request.url);
 
-    if (url.pathname === "/playlist") return handlePlaylist(url);
-    if (url.pathname === "/segment") return handleSegment(request, url);
+    try {
+      if (url.pathname === "/playlist") return await handlePlaylist(url);
+      if (url.pathname === "/segment")
+        return await handleSegment(request, url);
+    } catch (error) {
+      return new Response(
+        `Proxy error: ${error instanceof Error ? error.message : "unknown"}`,
+        { status: 502, headers: CORS_HEADERS },
+      );
+    }
 
     return new Response("FlixCloud stream proxy", {
       headers: { ...CORS_HEADERS, "content-type": "text/plain" },
