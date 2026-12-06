@@ -3,6 +3,7 @@ import type { Metadata, ResolvingMetadata } from "next";
 import { VideoPlayerProvider } from "@/providers/videoPlayer";
 
 import VideoPlayer from "./_components/videoPlayer";
+import FlixPlayer from "./_components/flixPlayer";
 import MediaDetails from "./_components/currentMedia";
 import Videos from "./_components/videos";
 
@@ -33,9 +34,18 @@ export default async function Watch({ params }: Readonly<PageProps>) {
   return (
     <>
       <main>
-        <VideoPlayerProvider media={episode.media}>
-          <VideoPlayer duration={episode.duration} />
-        </VideoPlayerProvider>
+        {episode.media.includes("flixcloud.cc") ? (
+          <FlixPlayer
+            id={id}
+            embedUrl={episode.media}
+            poster={episode.thumbnail}
+            title={episode.title}
+          />
+        ) : (
+          <VideoPlayerProvider media={episode.media}>
+            <VideoPlayer duration={episode.duration} />
+          </VideoPlayerProvider>
+        )}
 
         <div className="content-wrapper">
           <div className="content-wrapper-body 2sm:pt-8 grid grid-cols-[minmax(min-content,54.375rem)_auto] justify-center pt-6">

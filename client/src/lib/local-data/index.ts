@@ -294,6 +294,16 @@ async function getStream(slug: string, episodeNumber: number) {
   return stream;
 }
 
+/**
+ * Ambil daftar server embed (HD-1/HD-2 x sub/dub) untuk sebuah episode
+ * dari Re:ANIME. Dipakai route /api/stream untuk ekstraksi FlixCloud.
+ */
+export async function getLocalStreamServers(id: string) {
+  const { slug, episodeNumber } = parseEpisodeId(id);
+  const stream = await getStream(slug, episodeNumber);
+  return stream?.servers || [];
+}
+
 export type SearchItem = {
 id: string;
 title: string;

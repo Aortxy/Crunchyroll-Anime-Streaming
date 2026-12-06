@@ -1,0 +1,63 @@
+import { NextRequest, NextResponse } from "next/server";
+
+import { extractStream } from "@/lib/flixcloud";
+import { getLocalStreamServers } from "@/lib/local-data";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+/**
+ * GET /api/stream/[id]
+ * id = `${animeSlug}~ep~${episodeNumber}` (id episode dari Re:ANIME).
+ *
+ * Mengambil embed FlixCloud dari Re:ANIME, mengekstrak URL stream asli,
+ * lalu mengembalikan daftar variant (kualitas) + audio + subtitle.
+ * URL variant/audio sudah diarahkan ke proxy playlist kita.
+ */
+export async function GET(
+  _req: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  try {
+    const { id } = await params;
+
+    const servers = await getLocalStreamServers(decodeURIComponent(id));
+    const server =
+      servers.find((item) => item.dataType === "sub" && item.dataLink) ||
+      servers.find((item) => item.dataLink);
+
+    if (!server?.dataLink)
+      return NextResponse.json(
+        { error: "No stream available for this episode" },
+        { status: 404 },
+      );
+
+    const stream = await extractStream(String(server.dataLink));
+
+    const key = encodeURIComponent(stream.playlistKey);
+    const playlistProxy = (url: string) =>
+      `/api/stream/playlist?u=${encodeURIComponent(url)}&k=${key}`;
+
+    return NextResponse.json({
+      variants: stream.variants.map((variant) => ({
+        ...variant,
+        url: playlistProxy(variant.url),
+      })),
+      audio: stream.audio.map((track) => ({
+        ...track,
+        url: playlistProxy(track.url),
+      })),
+      subtitles: stream.subtitles,
+    });
+  } catch (error) {
+    return NextResponse.json(
+      {
+        error:
+          error instanceof Error
+            ? error.message
+            : "Failed to extract stream",
+      },
+      { status: 502 },
+    );
+  }
+}
