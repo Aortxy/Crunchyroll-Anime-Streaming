@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
-const PLAYLIST_HOST = "fetch9.flixcloud.cc";
+const PLAYLIST_HOST_PATTERN = /^fetch\d+\.flixcloud\.cc$/;
 const SEGMENT_HOST_SUFFIX = "lynxcdn.space";
 
 /**
@@ -31,7 +31,10 @@ export async function GET(req: NextRequest) {
     return new NextResponse("Invalid url", { status: 400 });
   }
 
-  if (target.protocol !== "https:" || target.hostname !== PLAYLIST_HOST)
+  if (
+    target.protocol !== "https:" ||
+    !PLAYLIST_HOST_PATTERN.test(target.hostname)
+  )
     return new NextResponse("Forbidden", { status: 403 });
 
   const pk = Buffer.from(k, "base64");
