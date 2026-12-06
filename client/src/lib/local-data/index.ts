@@ -6,7 +6,6 @@ import type { Series } from "@/app/(main)/series/[id]/[title]/page.types";
 import type {
   Episode,
   EpisodeCardMini,
- StreamSource,
 } from "@/app/(main)/watch/[id]/[title]/page.types";
 
 /**
@@ -601,29 +600,12 @@ export async function getLocalEpisode(id: string): Promise<Episode> {
     stream = null;
   }
 
-const servers = stream?.servers || [];
-
- // Build every available source (HD-1/HD-2 x sub/dub) so the UI can let
- // the user switch servers/audio without leaving the page. Append the
- // autoplay param so the embed player starts right away.
- const sources: StreamSource[] = servers
- .filter((server) => Boolean(server.dataLink))
- .map((server) => {
-  const raw = String(server.dataLink);
-  const base = raw.split("?")[0];
-  const version = raw.match(/[?&]v=(\d+)/)?.[1] || "1";
-  return {
-   id: `${server.serverName || "source"}-${server.dataType || "sub"}`,
-   name: server.serverName || "Source",
-   type: server.dataType || "sub",
-   url: `${base}?v=${version}&autoplay=1`,
-  };
- });
-
- const media =
- sources.find((source) => source.type === "sub")?.url ||
- sources[0]?.url ||
- "";
+  const servers = stream?.servers || [];
+  const media =
+    servers.find((server) => server.dataType === "sub" && server.dataLink)
+      ?.dataLink ||
+    servers.find((server) => server.dataLink)?.dataLink ||
+    "";
 
   return {
     episode: String(current?.episode_number ?? episodeNumber),
@@ -638,7 +620,6 @@ const servers = stream?.servers || [];
       stripHtml(current?.description) || stripHtml(anime.description),
     details: detailsOf(anime),
     media,
- sources,
     series: {
       id: slug,
       title: animeTitle(anime),
