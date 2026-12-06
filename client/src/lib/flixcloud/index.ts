@@ -310,7 +310,11 @@ export async function extractStream(embedUrl: string): Promise<FlixStream> {  co
  * (beberapa CDN memblokir IP datacenter dengan 403). Hanya mengambil
  * 1 byte, jadi murah.
  */
-export async function probePlayable(variantUrl: string, pk: Buffer) {
+export async function probePlayable(
+  variantUrl: string,
+  pk: Buffer,
+  proxyOrigin?: string,
+) {
   try {
     const playlistRes = await fetchUpstream(variantUrl);
     if (!playlistRes.ok) return false;
@@ -322,11 +326,17 @@ export async function probePlayable(variantUrl: string, pk: Buffer) {
     if (!firstSegment) return false;
 
     const segmentUrl = new URL(firstSegment, variantUrl).toString();
-    const segmentRes = await fetchUpstream(segmentUrl, {
-      range: "bytes=0-0",
-    });
 
-    return segmentRes.ok;
+    // Kalau proxy eksternal dikonfigurasi, probe lewat proxy itu supaya
+    // hasilnya mencerminkan jalur yang benar-benar dipakai player.
+    const res = proxyOrigin
+      ? await fetch(
+          `${proxyOrigin}/segment?u=${encodeURIComponent(segmentUrl)}`,
+          { headers: { range: "bytes=0-0" } },
+        )
+      : await fetchUpstream(segmentUrl, { range: "bytes=0-0" });
+
+    return res.ok;
   } catch {
     return false;
   }

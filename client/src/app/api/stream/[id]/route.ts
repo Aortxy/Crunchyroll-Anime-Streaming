@@ -34,6 +34,10 @@ export async function GET(
 
     const stream = await extractStream(String(server.dataLink));
 
+    // Beban video (playlist + segmen) bisa dialihkan ke Cloudflare Worker
+    // lewat STREAM_PROXY_ORIGIN supaya tidak memakan kuota bandwidth Vercel.
+    const proxyOrigin = process.env.STREAM_PROXY_ORIGIN?.replace(/\/+$/, "");
+
     // Probe sekali: kalau CDN memblokir IP datacenter (403), langsung
     // suruh player memakai iframe tanpa mencoba HLS dulu.
     const lowestVariant = [...stream.variants].sort(
@@ -43,12 +47,16 @@ export async function GET(
       ? await probePlayable(
           lowestVariant.url,
           Buffer.from(stream.playlistKey, "base64"),
+          proxyOrigin,
         )
       : false;
 
     const key = encodeURIComponent(stream.playlistKey);
-    const playlistProxy = (url: string) =>
-      `/api/stream/playlist?u=${encodeURIComponent(url)}&k=${key}`;
+    const playlistProxy = proxyOrigin
+      ? (url: string) =>
+          `${proxyOrigin}/playlist?u=${encodeURIComponent(url)}&k=${key}`
+      : (url: string) =>
+          `/api/stream/playlist?u=${encodeURIComponent(url)}&k=${key}`;
 
     return NextResponse.json(
       {
