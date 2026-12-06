@@ -88,6 +88,9 @@ const SmartPlayer: React.FC<SmartPlayerProps> = ({
         if (url && !cancelled) {
           const withKey = new URL(url);
           withKey.searchParams.set("key", ANIPM_KEY);
+          // Samakan aksen player dengan tema kita + lanjut episode otomatis.
+          withKey.searchParams.set("color", "ff640a");
+          withKey.searchParams.set("autonext", "1");
           setAnipmUrl(withKey.toString());
         }
       } catch {
