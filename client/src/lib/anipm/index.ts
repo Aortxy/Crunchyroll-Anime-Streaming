@@ -9,6 +9,11 @@ const BASE = "https://ani.pm";
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
+// Public key aplikasi ani.pm ("funroll"). Aman tampil di URL embed;
+// secret key (sk_live_...) tidak pernah dipakai di client.
+const PUBLIC_KEY =
+  process.env.ANIPM_PUBLIC_KEY || "pk_live_DrNy1h3WxwG0aOZQ92A1iG8I";
+
 type AniPmEpisode = {
   number: number;
   available?: { sub?: boolean; dub?: boolean };
@@ -85,5 +90,11 @@ export async function getAniPmEmbedUrl(options: {
 
   if (!resolvedLang) return null;
 
-  return current.embed[resolvedLang] || null;
+  const embedUrl = current.embed[resolvedLang];
+  if (!embedUrl) return null;
+
+  const url = new URL(embedUrl);
+  if (PUBLIC_KEY) url.searchParams.set("key", PUBLIC_KEY);
+
+  return url.toString();
 }
