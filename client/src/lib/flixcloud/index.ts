@@ -58,6 +58,23 @@ type WasmExports = {
 const sha = (value: string) =>
   createHash("sha256").update(value).digest("hex");
 
+/**
+ * CDN segmen berganti-ganti per episode (vault-91.lynxcdn.space,
+ * vault-99.pyrecdn.space, ...). Semua menolak request tanpa Referer
+ * flixcloud.cc, jadi harus lewat proxy kita.
+ */
+export const SEGMENT_CDN_SUFFIXES = [
+  "lynxcdn.space",
+  "pyrecdn.space",
+  "taloncdn.space",
+];
+
+export function isSegmentHost(hostname: string) {
+  return SEGMENT_CDN_SUFFIXES.some((suffix) =>
+    hostname.endsWith(`.${suffix}`),
+  );
+}
+
 async function fetchUpstream(
   url: string,
   extraHeaders: Record<string, string> = {},

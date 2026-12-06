@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { xorDecryptPlaylist } from "@/lib/flixcloud";
+import { isSegmentHost, xorDecryptPlaylist } from "@/lib/flixcloud";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -9,7 +9,6 @@ const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
 const PLAYLIST_HOST_PATTERN = /^fetch\d+\.flixcloud\.cc$/;
-const SEGMENT_HOST_SUFFIX = "lynxcdn.space";
 
 /**
  * GET /api/stream/playlist?u=<playlist-url>&k=<__pk base64>
@@ -68,7 +67,7 @@ export async function GET(req: NextRequest) {
       if (line.startsWith("#")) return line;
 
       const absolute = new URL(line.trim(), target);
-      if (!absolute.hostname.endsWith(SEGMENT_HOST_SUFFIX))
+      if (!isSegmentHost(absolute.hostname))
         return absolute.toString();
 
       return `/api/stream/segment?u=${encodeURIComponent(absolute.toString())}`;

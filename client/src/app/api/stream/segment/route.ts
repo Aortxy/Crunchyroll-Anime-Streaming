@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 
+import { isSegmentHost } from "@/lib/flixcloud";
+
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
-
-const ALLOWED_HOST_SUFFIX = "lynxcdn.space";
 
 /**
  * GET /api/stream/segment?u=<segment-url>
@@ -26,10 +26,7 @@ export async function GET(req: NextRequest) {
     return new NextResponse("Invalid url", { status: 400 });
   }
 
-  if (
-    target.protocol !== "https:" ||
-    !target.hostname.endsWith(ALLOWED_HOST_SUFFIX)
-  )
+  if (target.protocol !== "https:" || !isSegmentHost(target.hostname))
     return new NextResponse("Forbidden", { status: 403 });
 
   const range = req.headers.get("range");
