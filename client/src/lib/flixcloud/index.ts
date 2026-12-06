@@ -238,8 +238,7 @@ function parseMaster(master: string, masterUrl: string) {
   return { variants, audio };
 }
 
-export async function extractStream(embedUrl: string): Promise<FlixStream> {
-  const embedRes = await fetchUpstream(embedUrl);
+export async function extractStream(embedUrl: string): Promise<FlixStream> {  const embedRes = await fetchUpstream(embedUrl);
   if (!embedRes.ok) throw new Error(`Embed HTTP ${embedRes.status}`);
 
   const data = parseEmbedData(await embedRes.text());
@@ -304,4 +303,31 @@ export async function extractStream(embedUrl: string): Promise<FlixStream> {
     subtitles,
     playlistKey: pk.toString("base64"),
   };
+}
+
+/**
+ * Cek cepat apakah segmen pertama dari sebuah variant bisa diambil
+ * (beberapa CDN memblokir IP datacenter dengan 403). Hanya mengambil
+ * 1 byte, jadi murah.
+ */
+export async function probePlayable(variantUrl: string, pk: Buffer) {
+  try {
+    const playlistRes = await fetchUpstream(variantUrl);
+    if (!playlistRes.ok) return false;
+
+    const playlist = xorDecryptPlaylist(await playlistRes.text(), pk);
+    const firstSegment = playlist
+      .split(/\r?\n/)
+      .find((line) => line.trim() && !line.startsWith("#"));
+    if (!firstSegment) return false;
+
+    const segmentUrl = new URL(firstSegment, variantUrl).toString();
+    const segmentRes = await fetchUpstream(segmentUrl, {
+      range: "bytes=0-0",
+    });
+
+    return segmentRes.ok;
+  } catch {
+    return false;
+  }
 }

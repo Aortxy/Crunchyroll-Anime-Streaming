@@ -78,7 +78,9 @@ export async function GET(req: NextRequest) {
     status: 200,
     headers: {
       "content-type": "application/vnd.apple.mpegurl",
-      "cache-control": "no-store",
+      // Playlist deterministik per URL (kunci __pk ada di query),
+      // jadi boleh di-cache CDN sebentar untuk mengurangi invocations.
+      "cache-control": "public, max-age=60, s-maxage=60",
     },
   });
 }

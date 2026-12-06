@@ -51,11 +51,19 @@ export async function GET(req: NextRequest) {
     "content-length",
     "content-range",
     "accept-ranges",
-    "cache-control",
   ]) {
     const value = upstream.headers.get(name);
     if (value) headers.set(name, value);
   }
+
+  // Segmen tidak bergantung token/cookie: aman di-cache CDN selamanya
+  // (URL-nya unik per episode+segmen). Range request tidak di-cache.
+  headers.set(
+    "cache-control",
+    upstream.status === 206
+      ? "no-store"
+      : "public, max-age=31536000, s-maxage=31536000, immutable",
+  );
 
   return new NextResponse(upstream.body, {
     status: upstream.status,

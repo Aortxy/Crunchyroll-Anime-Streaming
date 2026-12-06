@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { extractStream } from "@/lib/flixcloud";
+import { extractStream, probePlayable } from "@/lib/flixcloud";
 import { getLocalStreamServers } from "@/lib/local-data";
 
 export const runtime = "nodejs";
@@ -34,11 +34,24 @@ export async function GET(
 
     const stream = await extractStream(String(server.dataLink));
 
+    // Probe sekali: kalau CDN memblokir IP datacenter (403), langsung
+    // suruh player memakai iframe tanpa mencoba HLS dulu.
+    const lowestVariant = [...stream.variants].sort(
+      (a, b) => a.bandwidth - b.bandwidth,
+    )[0];
+    const native = lowestVariant
+      ? await probePlayable(
+          lowestVariant.url,
+          Buffer.from(stream.playlistKey, "base64"),
+        )
+      : false;
+
     const key = encodeURIComponent(stream.playlistKey);
     const playlistProxy = (url: string) =>
       `/api/stream/playlist?u=${encodeURIComponent(url)}&k=${key}`;
 
     return NextResponse.json({
+      native,
       variants: stream.variants.map((variant) => ({
         ...variant,
         url: playlistProxy(variant.url),

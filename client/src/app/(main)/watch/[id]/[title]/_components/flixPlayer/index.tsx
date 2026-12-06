@@ -38,6 +38,7 @@ type FlixSubtitle = {
 };
 
 type StreamPayload = {
+  native?: boolean;
   variants: FlixVariant[];
   audio: FlixAudio[];
   subtitles: FlixSubtitle[];
@@ -108,6 +109,7 @@ const FlixPlayer: React.FC<{
 
         const data = (await response.json()) as StreamPayload;
         if (!data.variants?.length) throw new Error("No variants");
+        if (data.native === false) throw new Error("CDN blocked");
         if (cancelled) return;
 
         setSubtitles(data.subtitles || []);
