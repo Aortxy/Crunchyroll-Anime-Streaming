@@ -1,7 +1,5 @@
 import { notFound } from "next/navigation";
 
-import { getAniPmEmbedUrl } from "@/lib/anipm";
-
 import type { BannerItem } from "@/app/(main)/_components/banner/index.types";
 import type { DataFeedItem } from "@/app/(main)/_components/dataFeedRow/index.types";
 import type { Series } from "@/app/(main)/series/[id]/[title]/page.types";
@@ -142,6 +140,8 @@ async function api<T>(
           referer: `${BASE}/`,
           "user-agent": UA,
         },
+        // Jangan biarkan upstream yang menggantung menahan render halaman.
+        signal: AbortSignal.timeout(10000),
         next: { revalidate },
       });
 
@@ -605,21 +605,11 @@ export async function getLocalEpisode(id: string): Promise<Episode> {
       ? episodes[currentIndex + 1]
       : null;
 
-  // ani.pm jadi sumber utama: video & bandwidth ditanggung ani.pm.
-  // Kalau judul/episode tidak tersedia di sana, fallback ke FlixCloud.
-  const anipmEmbedUrl = await getAniPmEmbedUrl({
-    anilistId: anime.anilist_id,
-    malId: anime.mal_id,
-    episode: episodeNumber,
-  }).catch(() => null);
-
   let stream: ReanimeStream | null = null;
-  if (!anipmEmbedUrl) {
-    try {
-      stream = await getStream(slug, episodeNumber);
-    } catch {
-      stream = null;
-    }
+  try {
+    stream = await getStream(slug, episodeNumber);
+  } catch {
+    stream = null;
   }
 
   const servers = stream?.servers || [];
@@ -642,6 +632,8 @@ export async function getLocalEpisode(id: string): Promise<Episode> {
       stripHtml(current?.description) || stripHtml(anime.description),
     details: detailsOf(anime),
     media,
+    anilistId: Number(anime.anilist_id) || undefined,
+    malId: Number(anime.mal_id) || undefined,
     series: {
       id: slug,
       title: animeTitle(anime),

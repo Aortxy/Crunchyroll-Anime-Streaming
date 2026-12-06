@@ -20,7 +20,8 @@ export type Episode = {
   description: string;
   details: Record<string, string>;
   media: string;
-  anipmEmbedUrl?: string;
+  anilistId?: number;
+  malId?: number;
   series: {
     id: string;
     title: string;

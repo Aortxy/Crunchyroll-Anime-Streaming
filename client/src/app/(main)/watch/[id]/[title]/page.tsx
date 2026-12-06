@@ -3,14 +3,17 @@ import type { Metadata, ResolvingMetadata } from "next";
 import { VideoPlayerProvider } from "@/providers/videoPlayer";
 
 import VideoPlayer from "./_components/videoPlayer";
-import FlixPlayer from "./_components/flixPlayer";
-import AniPmPlayer from "./_components/anipmPlayer";
+import SmartPlayer from "./_components/smartPlayer";
 import MediaDetails from "./_components/currentMedia";
 import Videos from "./_components/videos";
 
 import getEpisode, { getTitle } from "@/lib/mongodb/CRUD/getEpisode";
 
 import "./page.css";
+
+// Halaman watch di-cache 2 menit (ISR) supaya kunjungan berulang cepat
+// dan tidak memanggil upstream berulang kali.
+export const revalidate = 120;
 
 type PageProps = { params: Promise<{ id: string; title: string }> };
 
@@ -35,17 +38,25 @@ export default async function Watch({ params }: Readonly<PageProps>) {
   return (
     <>
       <main>
-        {episode.anipmEmbedUrl ? (
-          <AniPmPlayer
-            embedUrl={episode.anipmEmbedUrl}
+        {episode.anilistId || episode.malId ? (
+          <SmartPlayer
+            anilistId={episode.anilistId}
+            malId={episode.malId}
+            episode={Number(episode.episode) || 1}
+            flixEmbedUrl={
+              episode.media.includes("flixcloud.cc")
+                ? episode.media
+                : undefined
+            }
+            poster={episode.thumbnail}
             title={`${series.title} - ${episode.title}`}
           />
         ) : episode.media.includes("flixcloud.cc") ? (
-          <FlixPlayer
-            id={id}
-            embedUrl={episode.media}
+          <SmartPlayer
+            episode={Number(episode.episode) || 1}
+            flixEmbedUrl={episode.media}
             poster={episode.thumbnail}
-            title={episode.title}
+            title={`${series.title} - ${episode.title}`}
           />
         ) : (
           <VideoPlayerProvider media={episode.media}>
